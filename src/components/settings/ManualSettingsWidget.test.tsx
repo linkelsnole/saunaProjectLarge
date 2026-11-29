@@ -1,3 +1,4 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { describe, expect, it, vi } from 'vitest';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { ManualSettingsWidget } from './ManualSettingsWidget';
@@ -12,7 +13,7 @@ vi.mock('react-i18next', () => ({useTranslation: () => ({t: (key: string) => key
 describe('airflow controls', () => {
   it.each([[0,0],[15000,15000/21000*100],[21000,100]])('renders %s with matching slider position', (value, percent) => {
     fixture.airflow=value;
-    const html=renderToStaticMarkup(<ManualSettingsWidget/>);
+    const html=renderToStaticMarkup(<QueryClientProvider client={new QueryClient()}><ManualSettingsWidget/></QueryClientProvider>);
     expect(html.match(/role="slider"/g)).toHaveLength(1);
     expect(html).not.toContain('type="range"');
     expect(html).toContain('aria-valuemin="0"');
@@ -24,18 +25,18 @@ describe('airflow controls', () => {
   });
 });
 
-vi.mock('@tanstack/react-query', () => ({useIsMutating: () => 0}));
+vi.mock('@tanstack/react-query', async (load) => ({...await load<typeof import('@tanstack/react-query')>(), useIsMutating: () => 0}));
 
 it.each([1,2,3,4])('keeps one manual dial visible in mode %s', mode => {
  fixture.mode=mode;
- const html=renderToStaticMarkup(<ManualSettingsWidget/>);
+ const html=renderToStaticMarkup(<QueryClientProvider client={new QueryClient()}><ManualSettingsWidget/></QueryClientProvider>);
  expect(html.match(/role="slider"/g)).toHaveLength(1);
  expect(html).not.toContain('type="range"');
  expect(html).not.toContain('volumeWidget.currentMode');
 });
 
 it('edits the central value without a duplicate manual field', () => {
- const html=renderToStaticMarkup(<ManualSettingsWidget/>);
+ const html=renderToStaticMarkup(<QueryClientProvider client={new QueryClient()}><ManualSettingsWidget/></QueryClientProvider>);
  expect(html.match(/class="volume-center-input"/g)).toHaveLength(1);
  expect(html).not.toContain('volume-manual-input');
 });

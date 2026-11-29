@@ -1,3 +1,7 @@
+import { useRef, useState } from 'react';
+import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import { fetchWithAuth } from '@/api/authApi';
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/shared/ui/dialog';
 import { filterPercent, filterColor } from './filterScale';
 import './filterHealth.css';
 
@@ -13,17 +17,82 @@ export function FilterGauge({ coefficient, name }: Props) {
     <span style={{ color }}>{percent === null ? '—' : `${percent}%`}</span>
   </div>;
 }
-export function FilterHealthSummary({ supply, exhaust }: { supply?: number | null; exhaust?: number | null }) {
+type FilterId = 'supply' | 'exhaust';
+interface Calibration {
+  filter: FilterId;
+  calibratedAt: number;
+  cleanPa: number;
+  dirtyPa: number;
+}
+
+const endpoint = '/api/v1/devices/filter-calibrations';
+const pressure = new Intl.NumberFormat('ru-RU', { maximumFractionDigits: 2 });
+const dateTime = new Intl.DateTimeFormat('ru-RU', { dateStyle: 'short', timeStyle: 'short' });
+
+async function readCalibration(filter?: FilterId): Promise<Calibration[]> {
+  const response = await fetchWithAuth(filter ? endpoint + '/' + filter : endpoint, { method: filter ? 'POST' : 'GET' });
+  if (!response.ok) {
+    if (response.status === 409) throw new Error('Калибровка доступна только при выключенной установке.');
+    if (response.status === 503) throw new Error('Нет показания давления. Калибровка не выполнена.');
+    throw new Error(filter ? 'Не удалось сохранить калибровку.' : 'Не удалось загрузить данные калибровки.');
+  }
+  return response.json();
+}
+
+export function FilterHealthSummary({ supply, exhaust, off, canOperate }: {
+  supply?: number | null; exhaust?: number | null; off: boolean; canOperate: boolean;
+}) {
+  const client = useQueryClient();
+  const key = ['filter-calibrations'];
+  const query = useQuery({ queryKey: key, queryFn: () => readCalibration() });
+  const [selected, setSelected] = useState<FilterId | null>(null);
+  const submitting = useRef(false);
+  const mutation = useMutation({
+    onSettled: () => { submitting.current = false; },
+    mutationFn: (filter: FilterId) => readCalibration(filter),
+    retry: false,
+    onSuccess: async records => {
+      await client.cancelQueries({queryKey: key});
+      client.setQueryData(key, records);
+      setSelected(null);
+    },
+  });
+  const filters = [
+    { id: 'supply', name: 'PF1', label: 'Приточный фильтр', coefficient: supply },
+    { id: 'exhaust', name: 'PF2', label: 'Вытяжной фильтр', coefficient: exhaust },
+  ] as const;
+  const available = off && canOperate && !mutation.isPending;
   return <section className="filter-summary" aria-label="Чистота фильтров">
     <header><h3>Чистота фильтров</h3><span>100% — чистый</span></header>
-    <div className="filter-summary-grid">{[{ name: 'PF1', label: 'Приточный фильтр', k: supply }, { name: 'PF2', label: 'Вытяжной фильтр', k: exhaust }].map(({ name, label, k }) => {
-      const p = filterPercent(k);
-      return <div className="filter-summary-item" key={name}>
-        <FilterGauge coefficient={k} name={name} />
-        <div><div className="filter-summary-name">{name}<span>{label}</span></div>
-        <div className="filter-summary-coefficient">Коэффициент <strong>{p === null ? '—' : k!.toFixed(2).replace('.', ',')}</strong></div></div>
-      </div>;
-    })}</div>
-    <p>Коэффициент 0,9 → 100% · 3,5 → 0%</p>
+    {query.isError && <p role="alert">{query.error.message} <button onClick={() => void query.refetch()}>Повторить</button></p>}
+    <div className="filter-summary-grid">
+      {filters.map(({ id, name, label, coefficient }) => {
+        const record = query.data?.find(row => row.filter === id);
+        return <article key={id} className="filter-calibration-card">
+          <div className="filter-calibration-heading"><FilterGauge coefficient={coefficient} name={name}/>
+            <div><h4>{label}</h4><span>{name} · Коэффициент {filterPercent(coefficient) === null ? '—' : pressure.format(coefficient!)}</span></div>
+          </div>
+          <dl><div><dt>Последняя калибровка</dt><dd>{record ? dateTime.format(record.calibratedAt) : query.isSuccess ? 'Ещё не проводилась' : '—'}</dd></div>
+            <div><dt>На чистом фильтре</dt><dd>{record ? pressure.format(record.cleanPa) + ' Па' : '—'}</dd></div>
+            <div><dt>На грязном фильтре</dt><dd>{record ? pressure.format(record.dirtyPa) + ' Па' : '—'}</dd></div></dl>
+          {canOperate && <button type="button" className="filter-calibrate" disabled={!available} onClick={() => { mutation.reset(); setSelected(id); }}>Калибровать</button>}
+        </article>;
+      })}
+    </div>
+    {canOperate && !off && <p>Калибровка доступна при выключенной установке.</p>}
+    <Dialog open={selected !== null} onOpenChange={open => { if (!open && !mutation.isPending) setSelected(null); }}>
+      <DialogContent className="max-w-md rounded-3xl bg-white p-6">
+        <DialogHeader><DialogTitle>Калибровать {selected === 'supply' ? 'приточный' : 'вытяжной'} фильтр?</DialogTitle>
+          <DialogDescription>Будут обновлены дата, время и давления этого фильтра.</DialogDescription></DialogHeader>
+        {mutation.isError && <p role="alert">{mutation.error.message}</p>}
+        {!off && <p role="status">Для калибровки выключите установку.</p>}
+        <div className="flex flex-wrap justify-end gap-2">
+          <button type="button" className="filter-calibrate secondary" disabled={mutation.isPending} onClick={() => setSelected(null)}>Отмена</button>
+          <button type="button" className="filter-calibrate" disabled={!available} onClick={() => { if (!selected || !available || submitting.current) return; submitting.current = true; mutation.mutate(selected); }}>
+            {mutation.isPending ? 'Сохранение…' : 'Подтвердить'}
+          </button>
+        </div>
+      </DialogContent>
+    </Dialog>
   </section>;
 }

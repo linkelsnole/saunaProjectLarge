@@ -85,7 +85,7 @@ const NumberEditor = ({
 export const ManualSettingsWidget = () => {
   const { t } = useTranslation();
   const gaugeId = useId();
-  const { data } = useDashboardData();
+  const { data, error: dashboardError } = useDashboardData();
   const { role } = useAuth();
   const { mutate: selectMode, isPending: modePending } = useSetVentilationMode();
   const { mutate: saveVolume, mutateAsync: saveVolumeAsync } = useUpdateVolumeSettings();
@@ -240,7 +240,7 @@ export const ManualSettingsWidget = () => {
           </div>
         </section>
       </div>
-      <FilterHealthSummary supply={data?.filterSupplyCoefficient} exhaust={data?.filterExhaustCoefficient} />
+      <FilterHealthSummary off={!dashboardError && data?.recuperatorStatus?.stateCode === 1} canOperate={canOperate} supply={data?.filterSupplyCoefficient} exhaust={data?.filterExhaustCoefficient} />
     </div>
   );
 };

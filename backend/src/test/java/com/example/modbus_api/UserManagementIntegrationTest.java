@@ -40,6 +40,23 @@ class UserManagementIntegrationTest {
     @BeforeEach void before() throws Exception {admin=account(Role.ROLE_ADMIN);actor=admin.getUsername();token=login(admin);}
     String auth(){return "Bearer "+token;}
     String createBody(String username,String password,String role) throws Exception {Map<String,String> m=new HashMap<>();m.put("username",username);m.put("password",password);m.put("role",role);return json.writeValueAsString(m);}
+    @Test void filterCalibrationRequiresAuthenticatedWriter() throws Exception {
+        String endpoint = "/api/v1/devices/filter-calibrations";
+        mvc.perform(post(endpoint + "/supply")).andExpect(status().isUnauthorized());
+        String observer = "Bearer " + login(account(Role.ROLE_READONLY));
+        mvc.perform(get(endpoint).header("Authorization",observer)).andExpect(status().isOk());
+        mvc.perform(post(endpoint + "/supply").header("Authorization",observer)).andExpect(status().isForbidden());
+        int state = ModbusRegisterMap.AGGREGATE_STATE;
+        Map<Integer,Integer> registers = new HashMap<>();
+        registers.put(state,1);
+        registers.put(0x052C,ModbusRegisterMap.floatLowWord(164));
+        registers.put(0x052D,ModbusRegisterMap.floatHighWord(164));
+        when(modbus.readRegisters(SAUNA_PLC,Arrays.asList(state,0x052C,0x052D))).thenReturn(registers);
+        String operator = "Bearer " + login(account(Role.ROLE_USER));
+        mvc.perform(post(endpoint + "/supply").header("Authorization",operator)).andExpect(status().isOk());
+        registers.put(state,64);
+        mvc.perform(post(endpoint + "/supply").header("Authorization",auth())).andExpect(status().isConflict());
+    }
     @Test void deleteRevokesSessionsAndOldTokensEvenWhenLoginIsRecreated() throws Exception {
         AppUser target=account(Role.ROLE_ADMIN);
         String oldToken=login(target);
