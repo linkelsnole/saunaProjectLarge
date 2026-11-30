@@ -142,10 +142,10 @@ export const ManualSettingsWidget = () => {
 
   return (
     <div className="volume-panel">
-      <div className="volume-metrics">
+      <div className="volume-surface volume-metrics">
         {[{ Icon: Wind, label: t('volumeWidget.realAirflow'), value: data?.airflowReal },
           { Icon: Target, label: t('volumeWidget.targetAirflow'), value: data?.airflowTarget }].map(({ Icon, label, value }) => (
-          <div className="volume-surface volume-metric" key={label}>
+          <div className="volume-metric" key={label}>
             <Icon aria-hidden="true" />
             <div><div className="volume-metric-label">{label}</div>
               <div className="volume-metric-value">{formatValue(value)} <span>{t('units.m3h')}</span></div>
