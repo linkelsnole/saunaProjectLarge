@@ -240,7 +240,7 @@ export const ManualSettingsWidget = () => {
           </div>
         </section>
       </div>
-      <FilterHealthSummary off={!dashboardError && data?.recuperatorStatus?.stateCode === 1} canOperate={canOperate} supply={data?.filterSupplyCoefficient} exhaust={data?.filterExhaustCoefficient} />
+      <FilterHealthSummary supplySetpoint={dashboardError ? null : data?.filterSupplySetpointPa} exhaustSetpoint={dashboardError ? null : data?.filterExhaustSetpointPa} off={!dashboardError && data?.recuperatorStatus?.stateCode === 1} canOperate={canOperate} supply={data?.filterSupplyCoefficient} exhaust={data?.filterExhaustCoefficient} />
     </div>
   );
 };

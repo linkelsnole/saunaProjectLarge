@@ -39,7 +39,8 @@ async function readCalibration(filter?: FilterId): Promise<Calibration[]> {
   return response.json();
 }
 
-export function FilterHealthSummary({ supply, exhaust, off, canOperate }: {
+export function FilterHealthSummary({ supply, exhaust, supplySetpoint, exhaustSetpoint, off, canOperate }: {
+  supplySetpoint?: number | null; exhaustSetpoint?: number | null;
   supply?: number | null; exhaust?: number | null; off: boolean; canOperate: boolean;
 }) {
   const client = useQueryClient();
@@ -58,21 +59,22 @@ export function FilterHealthSummary({ supply, exhaust, off, canOperate }: {
     },
   });
   const filters = [
-    { id: 'supply', name: 'PF1', label: 'Приточный фильтр', coefficient: supply },
-    { id: 'exhaust', name: 'PF2', label: 'Вытяжной фильтр', coefficient: exhaust },
+    { id: 'supply', name: 'PF1', label: 'Приточный фильтр', coefficient: supply, setpoint: supplySetpoint },
+    { id: 'exhaust', name: 'PF2', label: 'Вытяжной фильтр', coefficient: exhaust, setpoint: exhaustSetpoint },
   ] as const;
   const available = off && canOperate && !mutation.isPending;
   return <section className="filter-summary" aria-label="Чистота фильтров">
     <header><h3>Чистота фильтров</h3><span>100% — чистый</span></header>
     {query.isError && <p role="alert">{query.error.message} <button onClick={() => void query.refetch()}>Повторить</button></p>}
     <div className="filter-summary-grid">
-      {filters.map(({ id, name, label, coefficient }) => {
+      {filters.map(({ id, name, label, coefficient, setpoint }) => {
         const record = query.data?.find(row => row.filter === id);
         return <article key={id} className="filter-calibration-card">
           <div className="filter-calibration-heading"><FilterGauge coefficient={coefficient} name={name}/>
             <div><h4>{label}</h4><span>{name} · Коэффициент {filterPercent(coefficient) === null ? '—' : pressure.format(coefficient!)}</span></div>
           </div>
-          <dl><div><dt>Последняя калибровка</dt><dd>{record ? dateTime.format(record.calibratedAt) : query.isSuccess ? 'Ещё не проводилась' : '—'}</dd></div>
+          <dl><div><dt>Уставка ПЛК · {id === 'supply' ? 'PFilterIn' : 'PFilterOut'}</dt><dd>{setpoint != null && Number.isFinite(setpoint) && setpoint >= 0 ? pressure.format(setpoint) + ' Па' : 'Нет данных'}</dd></div>
+            <div><dt>Последняя калибровка</dt><dd>{record ? dateTime.format(record.calibratedAt) : query.isSuccess ? 'Ещё не проводилась' : '—'}</dd></div>
             <div><dt>На чистом фильтре</dt><dd>{record ? pressure.format(record.cleanPa) + ' Па' : '—'}</dd></div>
             <div><dt>На грязном фильтре</dt><dd>{record ? pressure.format(record.dirtyPa) + ' Па' : '—'}</dd></div></dl>
           {canOperate && <button type="button" className="filter-calibrate" disabled={!available} onClick={() => { mutation.reset(); setSelected(id); }}>Калибровать</button>}

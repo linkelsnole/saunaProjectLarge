@@ -16,9 +16,9 @@ function button(label: string, scope: ParentNode = document) {
   if (!result) throw new Error('Missing button: ' + label);
   return result;
 }
-async function render(off = true, canOperate = true) {
+async function render(off = true, canOperate = true, supplySetpoint?: number, exhaustSetpoint?: number) {
   await act(async () => root.render(<QueryClientProvider client={cache}>
-    <FilterHealthSummary supply={1} exhaust={2} off={off} canOperate={canOperate}/>
+    <FilterHealthSummary supplySetpoint={supplySetpoint} exhaustSetpoint={exhaustSetpoint} supply={1} exhaust={2} off={off} canOperate={canOperate}/>
   </QueryClientProvider>));
 }
 const click = async (el: HTMLElement) => { await act(async () => el.click()); };
@@ -78,4 +78,14 @@ it.each([409,503,500])('preserves the displayed baseline on a rejected confirmat
   await vi.waitFor(() => expect(document.querySelector('[role=alert]')).not.toBeNull());
   expect(card(0).textContent).toContain('314 Па');
   expect(writes()).toHaveLength(1);
+});
+
+it('shows live setpoints without calibration and updates them independently', async () => {
+  await render(false, false, 0, 87.5);
+  expect(card(0).querySelector('dd')?.textContent).toBe('0 Па');
+  expect(card(1).querySelector('dd')?.textContent).toBe('87,5 Па');
+  await render(false, false, 31.25);
+  expect(card(0).querySelector('dd')?.textContent).toBe('31,25 Па');
+  expect(card(1).querySelector('dd')?.textContent).toBe('Нет данных');
+  expect(writes()).toHaveLength(0);
 });

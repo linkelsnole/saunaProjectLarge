@@ -46,8 +46,8 @@ public class FilterCalibrationController {
     public List<Map<String,Object>> calibrate(@PathVariable String filter) throws IOException {
         final int register;
         switch (filter) {
-            case "supply": register = 0x052C; break; // PFilterIn, Pa, low word first
-            case "exhaust": register = 0x052E; break; // PFilterOut
+            case "supply": register = ModbusRegisterMap.FILTER_IN_SETPOINT; break; // PFilterIn, Pa, low word first
+            case "exhaust": register = ModbusRegisterMap.FILTER_OUT_SETPOINT; break; // PFilterOut
             default: throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Неизвестный фильтр");
         }
         synchronized (plc) {

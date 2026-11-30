@@ -86,6 +86,8 @@ public final class ModbusRegisterMap {
     public static final int AIRFLOW_INTENSIVE = 0x010E;
     public static final int AIRFLOW_MANUAL = 0x0116;
     public static final int VENTILATION_MODE = 0x0122;
+    public static final int FILTER_IN_SETPOINT = 0x052C;
+    public static final int FILTER_OUT_SETPOINT = 0x052E;
     public static final int FILTER_SUPPLY_COEFFICIENT = 0x012C;
     public static final int FILTER_EXHAUST_COEFFICIENT = 0x012D;
 

@@ -13,6 +13,8 @@ import java.util.List;
 @NoArgsConstructor
 @AllArgsConstructor
 public class DashboardData {
+    private Double filterSupplySetpointPa;
+    private Double filterExhaustSetpointPa;
     private Double filterSupplyCoefficient;
     private Double filterExhaustCoefficient;
     private List<DeviceStateDto> deviceStates;
