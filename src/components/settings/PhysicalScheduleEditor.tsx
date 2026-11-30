@@ -1,3 +1,5 @@
+import { restoreSchedules } from './restoreSchedules';
+import { readScheduleBackup } from './physicalSchedule';
 import { createWeeklySchedules } from './weeklyPreset';
 import { useEffect, useRef, useState } from 'react';
 import { Switch } from '@/shared/ui/switch';
@@ -20,6 +22,7 @@ function AdminPhysicalScheduleEditor() {
   const {t}=useTranslation();
   const tr=(key:string)=>t(`physicalSchedule.${key}`);
   const query=useQuery({queryKey:['physical-schedules'],queryFn:readPhysicalSchedules,staleTime:Infinity,refetchInterval:false,refetchOnWindowFocus:false,refetchOnReconnect:false,refetchOnMount:false,retry:false});
+  const backup=useQuery({queryKey:['schedule-backup'],queryFn:readScheduleBackup,retry:false});
   const [baseline,setBaseline]=useState<PhysicalSlot|null>(null);
   const [editing,setEditing]=useState(false);
   const selectionRef=useRef<HTMLDivElement>(null);
@@ -46,6 +49,16 @@ function AdminPhysicalScheduleEditor() {
       if(result.verified) {select(result.slot);toast.success(immediate?tr('saved'):'Слот сохранён без пересчёта');}
       else {setFailure(tr('unverified'));toast.warning(tr('unverified'));}
     } catch(e) {setFailure(e instanceof Error?e.message:String(e));}
+    finally {await query.refetch();await queryClient.invalidateQueries({queryKey:['schedules']});setBusy(false);}
+  }
+  async function restore() {
+    const saved=backup.data;
+    if (!saved?.slots?.length || !window.confirm('Восстановить расписания из копии от '+new Date(saved.savedAt!).toLocaleString()+' и применить их на этой установке?')) return;
+    setBusy(true);setFailure('');
+    try {
+      await restoreSchedules(saved.slots);
+      toast.success('Расписания восстановлены и проверены');
+    } catch (e) {setFailure(e instanceof Error?e.message:String(e));}
     finally {await query.refetch();await queryClient.invalidateQueries({queryKey:['schedules']});setBusy(false);}
   }
   async function createWeek() {
@@ -91,6 +104,10 @@ function AdminPhysicalScheduleEditor() {
       </button>)}</div>
       {query.data&&!shown.length&&<p className="py-6 text-center text-sm text-zinc-500">{tr('noMatches')}</p>}
       {query.isPending&&<div className="grid grid-cols-2 gap-2.5 @[520px]:grid-cols-3 @[700px]:grid-cols-5">{Array.from({length:10},(_,i)=><div key={i} className="h-28 animate-pulse rounded-xl bg-zinc-50 motion-reduce:animate-none"/>)}</div>}
+      <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-zinc-100 pt-4">
+        <p className="text-sm">{backup.isError?'Не удалось загрузить резервную копию':backup.data?.savedAt?'Резервная копия · '+new Date(backup.data.savedAt).toLocaleString():backup.isPending?'Проверяем резервную копию…':'Первой резервной копии пока нет'}</p>
+        <button type="button" className={`${button} border border-zinc-200 bg-white`} disabled={busy||dirty||!backup.data?.slots?.length||query.isError} onClick={()=>void restore()}>Восстановить расписания</button>
+      </div>
       {slots.length>=8 && slots.slice(2).every(s=>s.values[0]===0 && s.values[1]===0 && s.values[8]===0) &&
         <div className="mt-4 space-y-2 border-t border-zinc-100 pt-4">
           <p className="text-sm">Пн–Пт 08:00–12:00 и 14:00–18:00 · Сб 10:00–13:00 и 15:00–19:00 · Вс 10:00–13:00 и 15:00–18:00</p>
