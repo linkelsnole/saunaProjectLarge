@@ -13,7 +13,7 @@ import { useSettingsSheet } from "@/contexts/SettingsSheetContext"
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from "@/shared/ui/dropdown-menu"
 import { useAuth } from "@/contexts/AuthContext"
 import { PanelVersionHistory } from "@/components/updates/PanelVersionHistory"
-import { UserManagementDialog } from "@/components/settings/UserManagementDialog"
+import { AccountDialog } from "@/components/settings/AccountDialog"
 import { LanguageSwitcher } from "@/features/language-switcher/ui/LanguageSwitcher"
 import { useTranslation } from "react-i18next"
 
@@ -26,7 +26,7 @@ const AppHeader: React.FC<AppHeaderProps> = () => {
 	const settingsSheet = useSettingsSheet()
 	const navigate = useNavigate()
 	const isAdmin = role === 'ROLE_ADMIN'
-	const [usersOpen, setUsersOpen] = useState(false)
+	const [accountOpen, setAccountOpen] = useState(false)
 	const [versionsOpen,setVersionsOpen]=useState(false)
 
 	const handleLogout = () => {
@@ -81,7 +81,7 @@ const AppHeader: React.FC<AppHeaderProps> = () => {
 							<DropdownMenuLabel className="text-base">{t('header.myAccount')}</DropdownMenuLabel>
 							<DropdownMenuSeparator />
 							{isAdmin && <DropdownMenuItem className="cursor-pointer text-base" onSelect={()=>setVersionsOpen(true)}><RefreshCcw className="h-4 w-4 mr-2"/><span>{t("panelHistory.title")}</span></DropdownMenuItem>}
-							{isAdmin && <DropdownMenuItem className="cursor-pointer text-base" onSelect={() => setUsersOpen(true)}><User className="h-4 w-4 mr-2" /><span>{t('users.title')}</span></DropdownMenuItem>}
+							<DropdownMenuItem className="cursor-pointer text-base" onSelect={() => setAccountOpen(true)}><User className="h-4 w-4 mr-2" /><span>{t('account.title')}</span></DropdownMenuItem>
 							<DropdownMenuSeparator />
 							<DropdownMenuItem 
 								className="cursor-pointer text-destructive focus:text-destructive text-base"
@@ -94,7 +94,7 @@ const AppHeader: React.FC<AppHeaderProps> = () => {
 					</DropdownMenu>
 				</div>
 			</div>
-			{isAdmin && <UserManagementDialog open={usersOpen} onOpenChange={setUsersOpen} />}
+			<AccountDialog open={accountOpen} onOpenChange={setAccountOpen} />
 			{isAdmin && <PanelVersionHistory open={versionsOpen} onOpenChange={setVersionsOpen}/>}
 		</header>
 	)

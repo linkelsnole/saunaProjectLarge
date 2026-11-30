@@ -78,6 +78,21 @@ public class UserManagementService {
             return null;
         });
     }
+    public synchronized UserView rename(String actor,long id,String name) {
+        return transaction.execute(status -> {
+            requireAdmin(actor);
+            if (name == null || !name.matches("[A-Za-z0-9_.-]{3,32}")) throw new IllegalArgumentException("Недопустимый логин");
+            AppUser user=users.findById(id).orElseThrow(() -> new NoSuchElementException("Пользователь не найден"));
+            if (user.getUsername().equals(actor)) throw new IllegalArgumentException("Собственный логин доступен только для чтения");
+            if (!name.equalsIgnoreCase(user.getUsername()) && users.existsByUsernameIgnoreCase(name)) throw new ConcurrentModificationException("Логин занят");
+            deleted.record(user.getUsername());
+            passwordChanges.record(name);
+            sessions.deleteByUserId(id);
+            user.setUsername(name);
+            return view(users.saveAndFlush(user));
+        });
+    }
+
     private void requireAdmin(String username) {
         AppUser actor=users.findByUsername(username).orElseThrow(()->new AccessDeniedException("Нет доступа"));
         if(actor.getRole()!=Role.ROLE_ADMIN) throw new AccessDeniedException("Требуются права администратора");

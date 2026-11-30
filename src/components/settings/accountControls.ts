@@ -1,0 +1,3 @@
+export const button = 'inline-flex min-h-10 [&_svg]:shrink-0 items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-sm font-medium transition-colors duration-150 motion-reduce:transition-none disabled:cursor-not-allowed disabled:opacity-40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-zinc-400 focus-visible:ring-offset-2';
+export const primary = `${button} border border-zinc-950 bg-zinc-950 text-white shadow-sm hover:bg-zinc-800 active:bg-black`;
+export const input = 'min-h-11 w-full min-w-0 rounded-xl border border-zinc-200 bg-white px-3.5 py-2 text-base text-zinc-950 outline-none transition-colors duration-150 placeholder:text-zinc-400 focus:border-zinc-500 focus:ring-2 focus:ring-zinc-100 disabled:opacity-50 motion-reduce:transition-none';

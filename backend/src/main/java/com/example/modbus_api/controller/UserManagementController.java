@@ -13,14 +13,22 @@ import java.util.*;
 @RequestMapping("/api/v1/admin/users")
 @PreAuthorize("hasRole('ADMIN')")
 public class UserManagementController {
+    private final org.springframework.jdbc.core.JdbcTemplate db;
     private final UserManagementService users;
     private final UserActionLogService logs;
-    public UserManagementController(UserManagementService users,UserActionLogService logs) {this.users=users;this.logs=logs;}
-    @GetMapping public List<UserView> list() {return users.list();}
+    public UserManagementController(UserManagementService users,UserActionLogService logs, org.springframework.jdbc.core.JdbcTemplate db) {this.db=db;this.users=users;this.logs=logs;}
+    @GetMapping public List<Map<String,Object>> list() {
+        return db.queryForList("SELECT u.id,u.username,u.role,p.full_name AS fullName,p.phone,p.email FROM app_users u LEFT JOIN web_account_profile p ON p.user_id=u.id ORDER BY u.username");
+    }
     @PostMapping public ResponseEntity<UserView> create(Authentication actor,@Valid @RequestBody Create request) {
         UserView result=users.create(actor.getName(),request);
         logs.log(ActionType.OTHER,"Создание пользователя",true,"id="+result.getId()+"; role="+result.getRole());
         return ResponseEntity.status(201).body(result);
+    }
+    @PatchMapping("/{id}/login") public UserView rename(Authentication actor,@PathVariable long id,@RequestBody Map<String,String> body) {
+        UserView result=users.rename(actor.getName(),id,body.get("username"));
+        logs.log(ActionType.OTHER,"Изменение логина пользователя",true,"id="+id);
+        return result;
     }
     @PatchMapping("/{id}/role") public UserView changeRole(Authentication actor,@PathVariable long id,@Valid @RequestBody ChangeRole request) {
         UserView result=users.changeRole(actor.getName(),id,request);

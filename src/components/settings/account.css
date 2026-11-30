@@ -1,0 +1,74 @@
+.account-sheet {
+  width: min(1040px, calc(100% - 32px));
+  max-width: none;
+  height: min(690px, calc(100vh - 24px));
+  height: min(690px, calc(100svh - 24px));
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: clamp(16px, 2.4vw, 32px);
+  color: #18181b;
+}
+.account-sheet[data-state] { animation: none; }
+.account-sheet > [data-slot="dialog-header"] { flex: none; padding-inline-end: 2rem; }
+.account-tabs { display: flex; flex: none; flex-wrap: wrap; gap: 8px; }
+.account-tab[aria-pressed="true"] {
+  background-color: #3f3f46;
+}
+.account-body {
+  display: grid;
+  align-content: start;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+  flex: none;
+  padding: 3px;
+}
+.account-card {
+  display: grid;
+  align-content: start;
+  gap: 16px;
+  min-width: 0;
+  padding-block: 4px;
+  background: white;
+}
+.account-heading { font-size: 1.25rem; font-weight: 650; line-height: 1.3; }
+.account-label {
+  display: grid;
+  align-content: end;
+  gap: 6px;
+  min-width: 0;
+  font-size: 1rem;
+  font-weight: 500;
+  color: #3f3f46;
+}
+.account-field { font-weight: 400; }
+.account-field:read-only { background: #fafafa; color: #52525b; }
+.account-mail-layout, .account-mail-fields, .account-mail-addresses {
+  display: grid;
+  align-items: start;
+  gap: 12px;
+}
+.account-mail-layout { gap: clamp(18px, 3vw, 32px); }
+.account-mail-layout fieldset { min-width: 0; }
+.account-mail-layout legend { margin-bottom: 12px; }
+.account-mail-fields { grid-template-columns: minmax(0, 1fr) 5rem; }
+.account-mail-fields > :nth-child(n+3) { grid-column: 1 / -1; }
+@media (min-width: 440px) {
+  .account-mail-addresses { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (min-width: 720px) {
+  .account-mail-layout { grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); }
+}
+.account-action { justify-self: start; margin-top: 4px; }
+.account-columns { display: grid; gap: 16px; align-items: start; }
+@media (min-width: 800px) {
+  .account-columns { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 520px) {
+  .account-sheet { width: calc(100% - 16px); gap: 12px; }
+  .account-tabs { gap: 6px; }
+  .account-tab { padding-inline: 10px; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .account-enter { animation: account-appear 150ms ease-out; }
+}
+@keyframes account-appear { from { opacity: 0; } to { opacity: 1; } }

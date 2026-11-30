@@ -1,5 +1,5 @@
 import { fetchWithAuth } from './authApi';
-export interface ManagedUser { id:number; username:string; role:string }
+export interface ManagedUser { fullName?:string; phone?:string; email?:string; id:number; username:string; role:string }
 export interface CreateUser { username:string; password:string; role:string }
 async function request<T>(path='',options?:RequestInit):Promise<T> {
  const response=await fetchWithAuth(`/api/v1/admin/users${path}`,options);
@@ -17,3 +17,7 @@ export const deleteUser=(user:ManagedUser)=>request<void>(`/${user.id}`,{method:
 
 export const validPassword=(password:string)=>password.length>=6&&new TextEncoder().encode(password).length<=72;
 export const changeUserPassword=(user:ManagedUser,password:string)=>request<void>(`/${user.id}/password`,{method:"PATCH",headers:{"Content-Type":"application/json"},body:JSON.stringify({password})});
+
+export const renameUser = (user: ManagedUser, username: string) => request<ManagedUser>(`/${user.id}/login`, {
+  method: 'PATCH', headers: {'Content-Type':'application/json'}, body: JSON.stringify({username})
+});

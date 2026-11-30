@@ -1,4 +1,29 @@
 {
+  "account": {
+    "editLogin": "Edit login",
+    "loginHint": "The user will sign in again with the new login.",
+    "title": "My account",
+    "general": "General information",
+    "mail": "Mail server",
+    "users": "Users",
+    "save": "Save",
+    "saved": "Saved",
+    "error": "Could not save changes",
+    "retry": "Retry",
+    "server": "SMTP server",
+    "port": "Port",
+    "login": "Login",
+    "smtpPassword": "SMTP password",
+    "stored": "Password saved",
+    "recipients": "Recipient addresses",
+    "address": "Address",
+    "role": "Access level",
+    "name": "Full name",
+    "phone": "Phone",
+    "email": "Email",
+    "current": "Current password",
+    "loading": "Loading…"
+  },
   "app": {
     "tabs": {
       "volume": "Volume",

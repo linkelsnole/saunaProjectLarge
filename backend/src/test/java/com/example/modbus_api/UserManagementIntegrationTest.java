@@ -57,6 +57,36 @@ class UserManagementIntegrationTest {
         registers.put(state,64);
         mvc.perform(post(endpoint + "/supply").header("Authorization",auth())).andExpect(status().isConflict());
     }
+    @Test void accountProfilesArePrivateAndDoNotChangeRoles() throws Exception {
+        AppUser account = account(Role.ROLE_READONLY);
+        String header = "Bearer " + login(account);
+        mvc.perform(put("/api/v1/account/profile").header("Authorization",header).contentType("application/json")
+            .content("{\"fullName\":\"Test Name\",\"phone\":\"+70000000000\",\"email\":\"test@example.org\"}")).andExpect(status().isNoContent());
+        String profile = mvc.perform(get("/api/v1/account/profile").header("Authorization",header)).andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+        assertEquals("Test Name",json.readTree(profile).get("fullName").asText());
+        String other = mvc.perform(get("/api/v1/account/profile").header("Authorization",auth())).andReturn().getResponse().getContentAsString();
+        assertEquals("",json.readTree(other).get("fullName").asText());
+        assertEquals(Role.ROLE_READONLY,users.findById(account.getId()).get().getRole());
+        mvc.perform(get("/api/v1/admin/mail").header("Authorization",header)).andExpect(status().isForbidden());
+        mvc.perform(post("/api/v1/account/password").header("Authorization",header).contentType("application/json")
+            .content("{\"currentPassword\":\"wrong\",\"newPassword\":\"updated-example\"}")).andExpect(status().isBadRequest());
+        mvc.perform(post("/api/v1/account/password").header("Authorization",header).contentType("application/json")
+            .content("{\"currentPassword\":\""+PASSWORD+"\",\"newPassword\":\"updated-example\"}")).andExpect(status().isNoContent());
+        assertTrue(encoder.matches("updated-example",users.findById(account.getId()).get().getPassword()));
+    }
+
+    @Test void adminMailSettingsHideAndPreservePassword() throws Exception {
+        String settings = "{\"host\":\"smtp.example.org\",\"port\":587,\"login\":\"sender\",\"recipients\":[\"test@example.org\"]";
+        mvc.perform(put("/api/v1/admin/mail").header("Authorization",auth()).contentType("application/json")
+            .content(settings+",\"password\":\"test-only\"}")).andExpect(status().isNoContent());
+        mvc.perform(put("/api/v1/admin/mail").header("Authorization",auth()).contentType("application/json")
+            .content(settings+"}")).andExpect(status().isNoContent());
+        JsonNode mail = json.readTree(mvc.perform(get("/api/v1/admin/mail").header("Authorization",auth())).andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
+        assertTrue(mail.get("hasPassword").asBoolean());
+        assertFalse(mail.has("password"));
+        assertEquals("test@example.org",mail.get("recipients").get(0).asText());
+    }
+
     @Test void deleteRevokesSessionsAndOldTokensEvenWhenLoginIsRecreated() throws Exception {
         AppUser target=account(Role.ROLE_ADMIN);
         String oldToken=login(target);
@@ -93,7 +123,7 @@ class UserManagementIntegrationTest {
             mvc.perform(get("/api/v1/devices/physical-schedules").header("Authorization","Bearer "+newToken)).andExpect(status().isForbidden());
         }
         String list=mvc.perform(get("/api/v1/admin/users").header("Authorization",auth())).andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
-        for(JsonNode user:json.readTree(list)){assertEquals(3,user.size());assertFalse(user.has("password"));}
+        for(JsonNode user:json.readTree(list)){assertEquals(6,user.size()); for (String key : new String[]{"id","username","role","fullName","phone","email"}) assertTrue(user.has(key), key); assertFalse(user.has("password"));}
     }
     @Test void physicalSchedulesDenyAllNonAdminsAndAnonymousWithoutControllerAccess() throws Exception {
         String url="/api/v1/devices/physical-schedules";
