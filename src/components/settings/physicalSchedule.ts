@@ -65,5 +65,5 @@ async function request<T>(path = '', options?: RequestInit): Promise<T> {
   return response.status===204 ? undefined as T : response.json();
 }
 export const readPhysicalSchedules=()=>request<PhysicalSnapshot>();
-export const savePhysicalSlot=(id:number,changes:RegisterChange[])=>request<{slot:PhysicalSlot;verified:boolean}>(`/${id}`,{method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify({changes,apply:true})});
+export const savePhysicalSlot=(id:number,changes:RegisterChange[],apply=true)=>request<{slot:PhysicalSlot;verified:boolean}>(`/${id}`,{method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify({changes,apply})});
 export const applyPhysicalSchedules=()=>request<void>('/apply',{method:'POST'});

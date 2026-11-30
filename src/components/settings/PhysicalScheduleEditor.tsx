@@ -1,3 +1,4 @@
+import { createWeeklySchedules } from './weeklyPreset';
 import { useEffect, useRef, useState } from 'react';
 import { Switch } from '@/shared/ui/switch';
 import { useAuth } from '@/contexts/AuthContext';
@@ -37,13 +38,21 @@ function AdminPhysicalScheduleEditor() {
   const dirty=baseline!=null && offsets.some(o=>draft[o]!==displayValue(baseline.values,o));
   const working=slots.filter(s=>s.values[1]!=null && (s.values[1]&2)!==0);
   const select=(slot:PhysicalSlot)=>{setBaseline(slot);setDraft(slotDraft(slot));setFailure('');};
-  async function save() {
+  async function save(immediate=true) {
     if (!baseline || validation || !changes.length) return;
     setBusy(true);setFailure('');
     try {
-      const result=await savePhysicalSlot(baseline.slotId,changes);
-      if(result.verified) {select(result.slot);toast.success(tr('saved'));}
+      const result=await savePhysicalSlot(baseline.slotId,changes,immediate);
+      if(result.verified) {select(result.slot);toast.success(immediate?tr('saved'):'Слот сохранён без пересчёта');}
       else {setFailure(tr('unverified'));toast.warning(tr('unverified'));}
+    } catch(e) {setFailure(e instanceof Error?e.message:String(e));}
+    finally {await query.refetch();await queryClient.invalidateQueries({queryKey:['schedules']});setBusy(false);}
+  }
+  async function createWeek() {
+    setBusy(true);setFailure('');
+    try {
+      await createWeeklySchedules();
+      toast.success('Три расписания сохранены и проверены');
     } catch(e) {setFailure(e instanceof Error?e.message:String(e));}
     finally {await query.refetch();await queryClient.invalidateQueries({queryKey:['schedules']});setBusy(false);}
   }
@@ -82,6 +91,11 @@ function AdminPhysicalScheduleEditor() {
       </button>)}</div>
       {query.data&&!shown.length&&<p className="py-6 text-center text-sm text-zinc-500">{tr('noMatches')}</p>}
       {query.isPending&&<div className="grid grid-cols-2 gap-2.5 @[520px]:grid-cols-3 @[700px]:grid-cols-5">{Array.from({length:10},(_,i)=><div key={i} className="h-28 animate-pulse rounded-xl bg-zinc-50 motion-reduce:animate-none"/>)}</div>}
+      {slots.length>=8 && slots.slice(2).every(s=>s.values[0]===0 && s.values[1]===0 && s.values[8]===0) &&
+        <div className="mt-4 space-y-2 border-t border-zinc-100 pt-4">
+          <p className="text-sm">Пн–Пт 08:00–12:00 и 14:00–18:00 · Сб 10:00–13:00 и 15:00–19:00 · Вс 10:00–13:00 и 15:00–18:00</p>
+          <button type="button" className={`${button} bg-zinc-950 text-white`} disabled={busy||dirty||query.isFetching||query.isError} onClick={()=>void createWeek()}>Создать три выключенных расписания</button>
+        </div>}
       {query.data && <div className="mt-4 flex justify-end border-t border-zinc-100 pt-4"><button className={`${button} border border-zinc-200 hover:bg-zinc-50`} disabled={busy||query.isError||dirty} onClick={()=>void apply()}><RefreshCw size={15}/>{tr('apply')}</button></div>}
     </div>
     {baseline&&current&&<div ref={selectionRef} className="scroll-mt-4 overflow-hidden rounded-2xl border border-zinc-200 bg-white animate-in fade-in slide-in-from-bottom-1 duration-150 motion-reduce:animate-none">
@@ -105,6 +119,7 @@ function AdminPhysicalScheduleEditor() {
       <div className="space-y-3 border-t border-slate-100 bg-slate-50/80 p-4">
         {validation&&<p role="alert" className="text-sm text-rose-600">{tr('invalid')} {validation}</p>}
         <div className="flex flex-wrap gap-2"><button className={`${button} flex-1 bg-zinc-950 text-white hover:bg-zinc-800`} disabled={busy||!changes.length||!!validation||query.isError} onClick={()=>void save()}>{busy?<RefreshCw size={16} className="animate-spin motion-reduce:animate-none"/>:<Save size={16}/>} {tr('save')}</button>
+        <button className={`${button} border border-zinc-200 bg-white`} disabled={busy||!changes.length||!!validation||query.isError} onClick={()=>void save(false)}>Сохранить без пересчёта</button>
         <button className={`${button} border border-slate-200 bg-white hover:bg-slate-100`} disabled={busy||!live} onClick={()=>live&&select(live)}>{dirty?tr('discard'):tr('reread')}</button></div>
         {!dirty&&<p className="flex items-center gap-1 text-xs text-slate-400"><Check size={12}/>{tr('noChanges')}</p>}
       </div>
