@@ -151,6 +151,11 @@ public final class ModbusRegisterMap {
         return scheduleBase(scheduleId - 1);
     }
 
+    public static Double filterSetpointPa(Integer low, Integer high) {
+        Double raw = decodeFloat(low, high);
+        return raw != null && raw >= 0 ? raw * 10.0 : null; // PFilterIn/PFilterOut: Power = +1
+    }
+
     public static Double decodeFloat(Integer low, Integer high) {
         if (low == null || high == null) {
             return null;

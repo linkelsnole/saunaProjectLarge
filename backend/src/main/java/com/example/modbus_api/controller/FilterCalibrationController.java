@@ -55,8 +55,8 @@ public class FilterCalibrationController {
             Map<Integer,Integer> values = plc.readRegisters(SAUNA_PLC, Arrays.asList(state, register, register + 1));
             if (!Integer.valueOf(1).equals(values.get(state)))
                 throw new ResponseStatusException(HttpStatus.CONFLICT, "Для калибровки выключите установку");
-            Double clean = ModbusRegisterMap.decodeFloat(values.get(register), values.get(register + 1));
-            if (clean == null || clean < 0)
+            Double clean = ModbusRegisterMap.filterSetpointPa(values.get(register), values.get(register + 1));
+            if (clean == null)
                 throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "Давление фильтра недоступно");
             db.update("INSERT INTO filter_calibrations(unit,filter,calibrated_at,clean_pa,dirty_pa) VALUES(?,?,?,?,?)" +
                     " ON CONFLICT(unit,filter) DO UPDATE SET calibrated_at=excluded.calibrated_at," +

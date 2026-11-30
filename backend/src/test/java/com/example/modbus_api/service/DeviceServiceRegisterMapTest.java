@@ -38,8 +38,8 @@ class DeviceServiceRegisterMapTest {
     void readsBothFilterSetpointsBeforeCalibration() throws IOException {
         ModbusClientAdapter client = mock(ModbusClientAdapter.class);
         Map<Integer, Integer> words = new HashMap<>();
-        putFloat(words, 0x052C, 164.5f);
-        putFloat(words, 0x052E, 0.0f);
+        putFloat(words, 0x052C, 8.1f);
+        putFloat(words, 0x052E, 9.2f);
         when(client.readRegisters(eq(SAUNA_PLC), anyList())).thenAnswer(call -> {
             java.util.List<Integer> requested = call.getArgument(1);
             for (int address = 0x052C; address <= 0x052F; address++) assertTrue(requested.contains(address));
@@ -47,8 +47,8 @@ class DeviceServiceRegisterMapTest {
         });
         DeviceService service = new DeviceService(client);
         DashboardData data = service.getDashboardData();
-        assertEquals(164.5, data.getFilterSupplySetpointPa(), 0.0001);
-        assertEquals(0.0, data.getFilterExhaustSetpointPa(), 0.0001);
+        assertEquals(81, data.getFilterSupplySetpointPa(), 0.0001);
+        assertEquals(92, data.getFilterExhaustSetpointPa(), 0.0001);
         words.remove(0x052D);
         assertNull(service.getDashboardData().getFilterSupplySetpointPa());
     }

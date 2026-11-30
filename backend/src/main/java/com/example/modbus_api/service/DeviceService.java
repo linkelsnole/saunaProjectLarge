@@ -609,8 +609,7 @@ public class DeviceService {
     }
 
 	private Double readSetpointPa(Map<Integer, Integer> data, int register) {
-        Double value = decodeFloat(data, register);
-        return value != null && value >= 0 ? value : null;
+        return ModbusRegisterMap.filterSetpointPa(data.get(register), data.get(register + 1));
     }
 
     private Double decodeFloat(Map<Integer, Integer> data, int lowRegister) {

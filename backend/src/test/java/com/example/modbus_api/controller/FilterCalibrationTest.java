@@ -25,7 +25,7 @@ class FilterCalibrationTest {
         Map<Integer,Integer> words = new HashMap<>();
         words.put(state, 1);
         for (int register : Arrays.asList(0x052C,0x052E)) {
-            float clean = register == 0x052C ? 164.5f : 0.0f;
+            float clean = register == 0x052C ? 8.1f : 9.2f;
             words.put(register, ModbusRegisterMap.floatLowWord(clean));
             words.put(register+1, ModbusRegisterMap.floatHighWord(clean));
             when(plc.readRegisters(SAUNA_PLC, Arrays.asList(state,register,register+1))).thenReturn(words);
@@ -33,9 +33,9 @@ class FilterCalibrationTest {
         controller.calibrate("supply");
         List<Map<String,Object>> saved = controller.calibrate("exhaust");
         assertEquals(2,saved.size());
-        assertEquals(150.0,saved.get(0).get("dirtyPa"));
-        assertEquals(164.5,saved.get(1).get("cleanPa"));
-        assertEquals(314.5,saved.get(1).get("dirtyPa"));
+        assertEquals(242, ((Number)saved.get(0).get("dirtyPa")).doubleValue(), 0.0001);
+        assertEquals(81, ((Number)saved.get(1).get("cleanPa")).doubleValue(), 0.0001);
+        assertEquals(231, ((Number)saved.get(1).get("dirtyPa")).doubleValue(), 0.0001);
         assertTrue(((Number)saved.get(1).get("calibratedAt")).longValue()>0);
         for (Integer status : Arrays.asList(0,8,16,32,64,128,512,null)) {
             words.put(state,status);
@@ -66,8 +66,8 @@ class FilterCalibrationTest {
             Map<String,Object> row = rows.get(0);
             long time = ((Number)row.get("calibratedAt")).longValue();
             assertTrue(time >= before && time <= System.currentTimeMillis());
-            assertEquals((double)clean,row.get("cleanPa"));
-            assertEquals(clean+150.0,row.get("dirtyPa"));
+            assertEquals(clean * 10.0,row.get("cleanPa"));
+            assertEquals(clean * 10.0 + 150.0,row.get("dirtyPa"));
         }
         List<Map<String,Object>> original = controller.list();
         for (float invalid : new float[]{-2f,Float.NaN,Float.POSITIVE_INFINITY,Float.NEGATIVE_INFINITY}) {
