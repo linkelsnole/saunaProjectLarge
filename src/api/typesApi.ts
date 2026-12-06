@@ -114,6 +114,8 @@ export interface DeviceStateDto {
 }
 
 export interface DashboardData {
+  supplyFlowAt50?: number | null;
+  exhaustFlowAt50?: number | null;
   filterSupplySetpointPa?: number | null;
   filterExhaustSetpointPa?: number | null;
   filterSupplyCoefficient?: number | null;

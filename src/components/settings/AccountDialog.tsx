@@ -1,3 +1,5 @@
+import { ModuleSettings } from './ModuleSettings';
+import { controllerRequest } from './controllerRequest';
 import { useEffect, useState, type FormEvent, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useAuth } from '@/contexts/AuthContext';
@@ -10,8 +12,8 @@ import { primary, input } from './accountControls';
 import './account.css';
 
 interface Profile { fullName: string; phone: string; email: string }
-interface Mail { host: string; port: number; login: string; hasPassword: boolean; recipients: string[] }
-type Tab = 'general' | 'mail' | 'users';
+interface Mail { mailHost: string; mailPort: number; mailBox: string; mailSecur: string; mailToSend: string; mailNotifycation: boolean }
+type Tab = 'general' | 'mail' | 'users' | 'settings';
 const action = primary + ' account-action';
 
 async function request(path: string, method = 'GET', body?: unknown) {
@@ -64,42 +66,60 @@ function Editor({ tab }: { tab: 'general' | 'mail' }) {
   const { t } = useTranslation();
   const { username, role, logout } = useAuth();
   const [profile, setProfile] = useState<Profile>();
+  const [switching,setSwitching] = useState(false);
+  const [switchError,setSwitchError] = useState('');
   const [mail, setMail] = useState<Mail>();
   const [error, setError] = useState('');
   const [attempt, setAttempt] = useState(0);
   useEffect(() => {
     let active = true;
     setError('');
-    request(tab === 'general' ? 'account/profile' : 'admin/mail')
+    (tab === 'general' ? request('account/profile') : controllerRequest('mail'))
       .then(data => { if (active) { if (tab === 'general') setProfile(data); else setMail(data); } })
       .catch(e => { if (active) setError(e.message); });
     return () => { active = false; };
   }, [tab, attempt]);
   if (error) return <div role="alert">{error} <button className={action} onClick={() => setAttempt(n => n + 1)}>{t('account.retry')}</button></div>;
-  if (tab === 'mail' && mail) return <AccountForm save={async values => {
-    const password = text(values,'password');
-    const recipients = values.getAll('recipient').map(v => String(v).trim()).filter(Boolean);
-    await request('admin/mail','PUT',{ host:text(values,'host').trim(), port:Number(values.get('port')), login:text(values,'login'), password:password || null, recipients });
-    setMail({ ...mail, hasPassword:mail.hasPassword || !!password });
+  if (tab === 'mail' && mail) return <><AccountForm save={async values => {
+    const update = { mailHost:text(values,'host').trim(), mailPort:Number(values.get('port')), mailBox:text(values,'login').trim(),
+      mailPass:text(values,'password'), mailSecur:text(values,'security'), mailToSend:text(values,'recipient').trim() };
+    const saved: Mail = await controllerRequest('mail','POST',update);
+    setMail(saved);
+    if (saved.mailHost !== update.mailHost || saved.mailPort !== update.mailPort || saved.mailBox !== update.mailBox ||
+        saved.mailSecur !== update.mailSecur || saved.mailToSend !== update.mailToSend) throw new Error('При проверке сервер вернул другие параметры почты.');
   }}>
     <div className="account-mail-layout">
       <fieldset>
         <legend className="account-heading">{t('account.mail')}</legend>
         <div className="account-mail-fields">
-          <Field name="host" label={t('account.server')} defaultValue={mail.host} required maxLength={253}/>
-          <Field name="port" label={t('account.port')} type="number" min={1} max={65535} defaultValue={mail.port} required/>
-          <Field name="login" label={t('account.login')} defaultValue={mail.login} maxLength={254}/>
-          <Field name="password" label={t('account.smtpPassword')} type="password" autoComplete="new-password" maxLength={1024} placeholder={mail.hasPassword ? t('account.stored') : ''}/>
+          <Field name="host" label={t('account.server')} defaultValue={mail.mailHost} required maxLength={253}/>
+          <Field name="port" label={t('account.port')} type="number" min={1} max={65535} defaultValue={mail.mailPort} required/>
+          <Field name="login" label={t('account.login')} defaultValue={mail.mailBox} maxLength={254}/>
+          <Field name="password" label={t('account.smtpPassword')} type="password" autoComplete="new-password" maxLength={1024} placeholder="Оставьте пустым, чтобы сохранить текущий"/>
         </div>
       </fieldset>
       <fieldset>
         <legend className="account-heading">{t('account.recipients')}</legend>
         <div className="account-mail-addresses">
-          {Array.from({length:5},(_,i) => <Field key={i} type="email" name="recipient" label={t('account.address')+' '+(i+1)} defaultValue={mail.recipients[i] || ''} maxLength={254}/>)}
+          <Field name="recipient" label={t('account.address')} defaultValue={mail.mailToSend} required/>
+          <label className="account-label">Защита соединения<select className={input} name="security" defaultValue={mail.mailSecur}>
+            {Array.from(new Set([mail.mailSecur,'starttls','ssl/tls'])).filter(Boolean).map(v => <option key={v}>{v}</option>)}
+          </select></label>
         </div>
       </fieldset>
     </div>
-  </AccountForm>;
+  </AccountForm>
+  <label className="account-card flex items-center gap-3"><input type="checkbox" checked={mail.mailNotifycation} disabled={switching}
+    onChange={async e => {
+      const enable = e.target.checked;
+      setSwitching(true); setSwitchError('');
+      try {
+        const result = await controllerRequest('mail/enable?enable='+enable,'POST');
+        setMail(result);
+        if (result.mailNotifycation !== enable) throw new Error('Сервер не подтвердил переключение.');
+      } catch (err) { setSwitchError(err instanceof Error ? err.message : 'Не удалось переключить уведомления'); }
+      finally { setSwitching(false); }
+    }}/>Отправлять уведомления</label>{switchError && <p role="alert">{switchError}</p>}</>;
   if (tab === 'general' && profile) return <div className="account-columns">
     <AccountForm title={t('account.general')} save={async values => {
       await request('account/profile','PUT',{ fullName:text(values,'fullName').trim(),phone:text(values,'phone').trim(),email:text(values,'email').trim() });
@@ -130,15 +150,15 @@ export function AccountDialog({ open, onOpenChange }: { open: boolean; onOpenCha
   const [tab,setTab] = useState<Tab>('general');
   const [busy,setBusy] = useState(false);
   const isAdmin = role === 'ROLE_ADMIN';
-  const tabs: Tab[] = isAdmin ? ['general','mail','users'] : ['general'];
+  const tabs: Tab[] = isAdmin ? ['general','mail','users','settings'] : ['general'];
   return <Dialog open={open} onOpenChange={next => { if (!busy) { onOpenChange(next); if (!next) setTab('general'); } }}>
     <DialogContent aria-describedby={undefined} className="account-sheet flex flex-col gap-5 rounded-3xl border-neutral-200 bg-white">
       <DialogHeader><DialogTitle>{t('account.title')}</DialogTitle></DialogHeader>
       {isAdmin && <nav aria-label={t('account.title')} className="account-tabs">{tabs.map(key =>
-        <button key={key} type="button" aria-pressed={tab===key} disabled={busy} onClick={() => setTab(key)} className={primary + " account-tab"}>{t('account.'+key)}</button>
+        <button key={key} type="button" aria-pressed={tab===key} disabled={busy} onClick={() => setTab(key)} className={primary + " account-tab"}>{key === 'settings' ? 'Уставки' : t('account.'+key)}</button>
       )}</nav>}
       <div key={tab} className="account-body account-enter">
-        {tab === 'users' && isAdmin ? <UserManagementContent open={open} busy={busy} setBusy={setBusy}/> : <Editor key={tab} tab={tab === 'mail' && isAdmin ? 'mail':'general'}/>}
+        {tab === 'settings' && isAdmin ? <ModuleSettings/> : tab === 'users' && isAdmin ? <UserManagementContent open={open} busy={busy} setBusy={setBusy}/> : <Editor key={tab} tab={tab === 'mail' && isAdmin ? 'mail':'general'}/>}
       </div>
     </DialogContent>
   </Dialog>;

@@ -26,6 +26,11 @@ import static com.example.modbus_api.service.ModbusConstants.*;
 
 @Service
 public class DeviceService {
+    @org.springframework.beans.factory.annotation.Value("${FILTER_SUPPLY_FLOW_AT_50:#{null}}")
+    private Double supplyFlowAt50;
+    @org.springframework.beans.factory.annotation.Value("${FILTER_EXHAUST_FLOW_AT_50:#{null}}")
+    private Double exhaustFlowAt50;
+
 	private final ModbusClientAdapter modbusClient;
 
 	public DeviceService(ModbusClientAdapter modbusClient) {
@@ -483,7 +488,9 @@ public class DeviceService {
 			.valves(valves)
 			.recuperator(recuperator)
 			.recuperatorStatus(recuperatorStatus)
-			.vm2(vm2)
+			.supplyFlowAt50(supplyFlowAt50)
+            .exhaustFlowAt50(exhaustFlowAt50)
+            .vm2(vm2)
 			.vm1(vm1)
 			.recupSpeed(recupSpeed)
 			.vManualProcIn(manualAirflow)

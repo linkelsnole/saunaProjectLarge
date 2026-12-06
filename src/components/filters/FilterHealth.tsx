@@ -1,3 +1,4 @@
+import { cleanPressure } from './cleanPressure';
 import { useRef, useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { fetchWithAuth } from '@/api/authApi';
@@ -39,7 +40,8 @@ async function readCalibration(filter?: FilterId): Promise<Calibration[]> {
   return response.json();
 }
 
-export function FilterHealthSummary({ supply, exhaust, supplySetpoint, exhaustSetpoint, off, canOperate }: {
+export function FilterHealthSummary({ supply, exhaust, supplyFlow, exhaustFlow, supplyFlowAt50, exhaustFlowAt50, supplySetpoint, exhaustSetpoint, off, canOperate }: {
+  supplyFlow?: number | null; exhaustFlow?: number | null; supplyFlowAt50?: number | null; exhaustFlowAt50?: number | null;
   supplySetpoint?: number | null; exhaustSetpoint?: number | null;
   supply?: number | null; exhaust?: number | null; off: boolean; canOperate: boolean;
 }) {
@@ -59,21 +61,22 @@ export function FilterHealthSummary({ supply, exhaust, supplySetpoint, exhaustSe
     },
   });
   const filters = [
-    { id: 'supply', name: 'PF1', label: 'Приточный фильтр', coefficient: supply, setpoint: supplySetpoint },
-    { id: 'exhaust', name: 'PF2', label: 'Вытяжной фильтр', coefficient: exhaust, setpoint: exhaustSetpoint },
+    { id: 'supply', name: 'PF1', label: 'Приточный фильтр', coefficient: supply, expected: cleanPressure(supplySetpoint, supplyFlow, supplyFlowAt50), setpoint: supplySetpoint },
+    { id: 'exhaust', name: 'PF2', label: 'Вытяжной фильтр', coefficient: exhaust, expected: cleanPressure(exhaustSetpoint, exhaustFlow, exhaustFlowAt50), setpoint: exhaustSetpoint },
   ] as const;
   const available = off && canOperate && !mutation.isPending;
   return <section className="filter-summary" aria-label="Чистота фильтров">
     <header><h3>Чистота фильтров</h3><span>100% — чистый</span></header>
     {query.isError && <p role="alert">{query.error.message} <button onClick={() => void query.refetch()}>Повторить</button></p>}
     <div className="filter-summary-grid">
-      {filters.map(({ id, name, label, coefficient, setpoint }) => {
+      {filters.map(({ id, name, label, coefficient, setpoint, expected }) => {
         const record = query.data?.find(row => row.filter === id);
         return <article key={id} className="filter-calibration-card">
           <div className="filter-calibration-heading"><FilterGauge coefficient={coefficient} name={name}/>
             <div><h4>{label}</h4><span>{name} · Коэффициент {filterPercent(coefficient) === null ? '—' : pressure.format(coefficient!)}</span></div>
           </div>
           <dl><div><dt>Уставка ПЛК · {id === 'supply' ? 'PFilterIn' : 'PFilterOut'}</dt><dd>{setpoint != null && Number.isFinite(setpoint) && setpoint >= 0 ? pressure.format(setpoint) + ' Па' : 'Нет данных'}</dd></div>
+            <div><dt>Чистый фильтр при текущем расходе</dt><dd>{expected == null ? '—' : pressure.format(expected) + ' Па'}</dd></div>
             <div><dt>Последняя калибровка</dt><dd>{record ? dateTime.format(record.calibratedAt) : query.isSuccess ? 'Ещё не проводилась' : '—'}</dd></div>
             <div><dt>На чистом фильтре</dt><dd>{record ? pressure.format(record.cleanPa) + ' Па' : '—'}</dd></div>
             <div><dt>На грязном фильтре</dt><dd>{record ? pressure.format(record.dirtyPa) + ' Па' : '—'}</dd></div></dl>

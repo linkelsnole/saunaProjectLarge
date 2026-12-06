@@ -43,6 +43,27 @@ public class ModbusClientAdapter {
         this.api = retrofit.create(ModbusAPIClient.RestAPIModbus.class);
     }
     
+    // These calls can contain SMTP credentials. Use a client without body logging or redirects.
+    private final OkHttpClient settingsClient = new OkHttpClient.Builder()
+            .followRedirects(false).retryOnConnectionFailure(false)
+            .readTimeout(90, TimeUnit.SECONDS).build();
+
+    public com.fasterxml.jackson.databind.JsonNode settingsRequest(String path, boolean write,
+            com.fasterxml.jackson.databind.JsonNode body) throws IOException {
+        ensureConnection();
+        okhttp3.Request.Builder request = new okhttp3.Request.Builder()
+                .url("http://" + config.getIp() + ":" + config.getPort() + path)
+                .header("SessionToken", sessionToken);
+        if (write) request.post(okhttp3.RequestBody.create(okhttp3.MediaType.parse("application/json"),
+                body == null ? "" : body.toString()));
+        try (okhttp3.Response response = settingsClient.newCall(request.build()).execute()) {
+            if (!response.isSuccessful()) throw new IOException("DataServer HTTP " + response.code());
+            String json = response.body() == null ? "" : response.body().string();
+            return json.trim().isEmpty() ? com.fasterxml.jackson.databind.node.NullNode.instance :
+                    new com.fasterxml.jackson.databind.ObjectMapper().readTree(json);
+        }
+    }
+
     private OkHttpClient createOptimizedHttpClient() {
         OkHttpClient.Builder clientBuilder = new OkHttpClient.Builder()
 											.connectTimeout(60, TimeUnit.SECONDS)

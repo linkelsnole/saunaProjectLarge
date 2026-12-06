@@ -19,7 +19,7 @@ it.each([['reader','ROLE_READONLY'],['operator','ROLE_USER'],['admin','ROLE_ADMI
     expect(document.querySelector<HTMLInputElement>('[name=fullName]')?.value).toBe('Test');
     expect(Boolean(document.querySelector('[name=currentPassword]'))).toBe(true);
     const tabs=Array.from(document.querySelectorAll('nav button'));
-    expect(tabs.map(b=>b.textContent)).toEqual(role!=='ROLE_ADMIN'?[]:['account.general','account.mail','account.users']);
+    expect(tabs.map(b=>b.textContent)).toEqual(role!=='ROLE_ADMIN'?[]:['account.general','account.mail','account.users','Уставки']);
     if(role==='ROLE_ADMIN'){
       await act(async()=>(tabs[2] as HTMLElement).click());
       expect(document.body.textContent).toContain('users.add');
