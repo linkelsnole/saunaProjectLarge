@@ -101,7 +101,7 @@ function Editor({ tab }: { tab: 'general' | 'mail' }) {
       <fieldset>
         <legend className="account-heading">{t('account.recipients')}</legend>
         <div className="account-mail-addresses">
-          <Field name="recipient" label={t('account.address')} defaultValue={mail.mailToSend} required/>
+          <Field type="email" autoComplete="email" name="recipient" label={t('account.address')} defaultValue={mail.mailToSend} required/>
           <label className="account-label">Защита соединения<select className={input} name="security" defaultValue={mail.mailSecur}>
             {Array.from(new Set([mail.mailSecur,'starttls','ssl/tls'])).filter(Boolean).map(v => <option key={v}>{v}</option>)}
           </select></label>
