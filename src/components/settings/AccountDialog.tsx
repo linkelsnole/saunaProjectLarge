@@ -1,6 +1,7 @@
+import { Eye, EyeOff } from 'lucide-react';
 import { ModuleSettings } from './ModuleSettings';
 import { controllerRequest } from './controllerRequest';
-import { useEffect, useState, type FormEvent, type ReactNode } from 'react';
+import { useEffect, useId, useState, type FormEvent, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useAuth } from '@/contexts/AuthContext';
 import { fetchWithAuth } from '@/api/authApi';
@@ -26,6 +27,24 @@ async function request(path: string, method = 'GET', body?: unknown) {
 }
 
 function Field({ label, ...props }: React.InputHTMLAttributes<HTMLInputElement> & { label: string }) {
+  const id = useId();
+  const [visible, setVisible] = useState(false);
+  const { t } = useTranslation();
+  if (props.type === 'password') {
+    const hint = t(visible ? 'users.hidePassword' : 'users.showPassword');
+    return <div className="account-label">
+      <label htmlFor={id}>{label}</label>
+      <div className="relative">
+        <input {...props} id={id} type={visible ? 'text' : 'password'} data-password-field
+          className={input + ' account-field w-full pr-12'}/>
+        <button type="button" aria-label={hint + ' · ' + label} title={hint}
+          className="absolute inset-y-0 right-0 flex w-11 items-center justify-center rounded-xl text-neutral-500 hover:text-neutral-900 focus-visible:outline-2"
+          onClick={() => setVisible(v => !v)}>
+          {visible ? <EyeOff size={18}/> : <Eye size={18}/>}
+        </button>
+      </div>
+    </div>;
+  }
   return <label className="account-label">{label}<input {...props} className={input + " account-field"}/></label>;
 }
 
@@ -44,7 +63,7 @@ function AccountForm({ title, save, children, disabled = false }: {
     setBusy(true); setMessage('');
     try {
       await save(values);
-      element.querySelectorAll<HTMLInputElement>('input[type=password]').forEach(input => { input.value = ''; });
+      element.querySelectorAll<HTMLInputElement>('input[data-password-field]').forEach(input => { input.value = ''; });
       setFailed(false);
       setMessage(t('account.saved'));
     }

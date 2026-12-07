@@ -107,7 +107,7 @@ const OrpTable = ({ value, readOnly, onChange }: { value: OrpSettingsDto | null 
   ];
   return (
     <div className="overflow-hidden rounded-xl border border-slate-200 bg-slate-50">
-      <div className="grid grid-cols-[20px_minmax(0,1fr)_minmax(0,1fr)] gap-1 border-b border-slate-200 px-3 py-2 text-center text-[10px] font-semibold uppercase tracking-wide text-slate-500"><span /><span>Текущая T</span><span>Целевая T</span></div>
+      <div className="grid grid-cols-[20px_minmax(0,1fr)_minmax(0,1fr)] gap-1 px-3 py-2 text-center text-[10px] font-semibold uppercase tracking-wide text-slate-500"><span /><span>Текущая T</span><span>Целевая T</span></div>
       <div className="space-y-2 p-3">
         {rows.map((row) => (
           <div key={row.label} className="grid grid-cols-[20px_minmax(0,1fr)_minmax(0,1fr)] items-center gap-1">
