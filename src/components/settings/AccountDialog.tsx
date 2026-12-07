@@ -1,4 +1,4 @@
-import { Eye, EyeOff } from 'lucide-react';
+import { Check, Eye, EyeOff } from 'lucide-react';
 import { ModuleSettings } from './ModuleSettings';
 import { controllerRequest } from './controllerRequest';
 import { useEffect, useId, useState, type FormEvent, type ReactNode } from 'react';
@@ -6,7 +6,7 @@ import { useTranslation } from 'react-i18next';
 import { useAuth } from '@/contexts/AuthContext';
 import { fetchWithAuth } from '@/api/authApi';
 import { validPassword } from '@/api/userManagementApi';
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/shared/ui/dialog';
+import { Dialog, DialogContent, DialogTitle } from '@/shared/ui/dialog';
 import { UserManagementContent } from './UserManagementDialog';
 
 import { primary, input } from './accountControls';
@@ -85,8 +85,6 @@ function Editor({ tab }: { tab: 'general' | 'mail' }) {
   const { t } = useTranslation();
   const { username, role, logout } = useAuth();
   const [profile, setProfile] = useState<Profile>();
-  const [switching,setSwitching] = useState(false);
-  const [switchError,setSwitchError] = useState('');
   const [mail, setMail] = useState<Mail>();
   const [error, setError] = useState('');
   const [attempt, setAttempt] = useState(0);
@@ -99,13 +97,23 @@ function Editor({ tab }: { tab: 'general' | 'mail' }) {
     return () => { active = false; };
   }, [tab, attempt]);
   if (error) return <div role="alert">{error} <button className={action} onClick={() => setAttempt(n => n + 1)}>{t('account.retry')}</button></div>;
-  if (tab === 'mail' && mail) return <><AccountForm save={async values => {
+  if (tab === 'mail' && mail) return <AccountForm save={async values => {
     const update = { mailHost:text(values,'host').trim(), mailPort:Number(values.get('port')), mailBox:text(values,'login').trim(),
       mailPass:text(values,'password'), mailSecur:text(values,'security'), mailToSend:text(values,'recipient').trim() };
     const saved: Mail = await controllerRequest('mail','POST',update);
     setMail(saved);
     if (saved.mailHost !== update.mailHost || saved.mailPort !== update.mailPort || saved.mailBox !== update.mailBox ||
         saved.mailSecur !== update.mailSecur || saved.mailToSend !== update.mailToSend) throw new Error('При проверке сервер вернул другие параметры почты.');
+    const enable = values.has('enable');
+    if (saved.mailNotifycation !== enable) {
+      try {
+        const updated: Mail = await controllerRequest('mail/enable?enable=' + enable, 'POST');
+        setMail(updated);
+        if (updated.mailNotifycation !== enable) throw new Error();
+      } catch {
+        throw new Error('Параметры почты сохранены. Сервер не подтвердил изменение рассылки.');
+      }
+    }
   }}>
     <div className="account-mail-layout">
       <fieldset>
@@ -127,18 +135,15 @@ function Editor({ tab }: { tab: 'general' | 'mail' }) {
         </div>
       </fieldset>
     </div>
-  </AccountForm>
-  <label className="account-card flex items-center gap-3"><input type="checkbox" checked={mail.mailNotifycation} disabled={switching}
-    onChange={async e => {
-      const enable = e.target.checked;
-      setSwitching(true); setSwitchError('');
-      try {
-        const result = await controllerRequest('mail/enable?enable='+enable,'POST');
-        setMail(result);
-        if (result.mailNotifycation !== enable) throw new Error('Сервер не подтвердил переключение.');
-      } catch (err) { setSwitchError(err instanceof Error ? err.message : 'Не удалось переключить уведомления'); }
-      finally { setSwitching(false); }
-    }}/>Отправлять уведомления</label>{switchError && <p role="alert">{switchError}</p>}</>;
+    <label className="inline-flex min-h-10 w-fit cursor-pointer items-center gap-2.5 text-sm font-medium">
+      <span className="relative inline-flex size-5 shrink-0">
+        <input type="checkbox" name="enable" defaultChecked={mail.mailNotifycation}
+          className="peer size-5 appearance-none rounded-md border border-zinc-400 bg-white checked:border-zinc-950 checked:bg-zinc-950 focus-visible:outline-2 focus-visible:outline-offset-2"/>
+        <Check aria-hidden="true" size={16} className="pointer-events-none absolute inset-0 m-auto hidden text-white peer-checked:block"/>
+      </span>
+      Отправлять уведомления
+    </label>
+  </AccountForm>;
   if (tab === 'general' && profile) return <div className="account-columns">
     <AccountForm title={t('account.general')} save={async values => {
       await request('account/profile','PUT',{ fullName:text(values,'fullName').trim(),phone:text(values,'phone').trim(),email:text(values,'email').trim() });
@@ -172,8 +177,8 @@ export function AccountDialog({ open, onOpenChange }: { open: boolean; onOpenCha
   const tabs: Tab[] = isAdmin ? ['general','mail','users','settings'] : ['general'];
   return <Dialog open={open} onOpenChange={next => { if (!busy) { onOpenChange(next); if (!next) setTab('general'); } }}>
     <DialogContent aria-describedby={undefined} className="account-sheet flex flex-col gap-5 rounded-3xl border-neutral-200 bg-white">
-      <DialogHeader><DialogTitle>{t('account.title')}</DialogTitle></DialogHeader>
-      {isAdmin && <nav aria-label={t('account.title')} className="account-tabs">{tabs.map(key =>
+      <DialogTitle className="sr-only">{t('account.title')}</DialogTitle>
+      {isAdmin && <nav aria-label={t('account.title')} className="account-tabs pr-8">{tabs.map(key =>
         <button key={key} type="button" aria-pressed={tab===key} disabled={busy} onClick={() => setTab(key)} className={primary + " account-tab"}>{key === 'settings' ? 'Уставки' : t('account.'+key)}</button>
       )}</nav>}
       <div key={tab} className="account-body account-enter">
