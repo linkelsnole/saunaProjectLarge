@@ -71,9 +71,16 @@ export function FilterHealthSummary({ supply, exhaust, supplyFlow, exhaustFlow, 
     <div className="filter-summary-grid">
       {filters.map(({ id, name, label, coefficient, setpoint, expected }) => {
         const record = query.data?.find(row => row.filter === id);
+        const percent = filterPercent(coefficient);
         return <article key={id} className="filter-calibration-card">
-          <div className="filter-calibration-heading"><FilterGauge coefficient={coefficient} name={name}/>
-            <div><h4>{label}</h4><span>{name} · Коэффициент {filterPercent(coefficient) === null ? '—' : pressure.format(coefficient!)}</span></div>
+          <div className="filter-calibration-heading">
+            <div><h4>{label}</h4><span>{name} · Коэффициент {percent === null ? '—' : pressure.format(coefficient!)}</span></div>
+            <strong>{percent === null ? '—' : percent + '%'}</strong>
+          </div>
+          <div className="filter-summary-track" role="progressbar" aria-label={label + ': чистота'}
+            aria-valuemin={0} aria-valuemax={100} aria-valuenow={percent ?? undefined}
+            aria-valuetext={percent === null ? 'Нет данных' : percent + '%'}>
+            <div style={{ width: (percent ?? 0) + '%', backgroundColor: filterColor(percent) }}/>
           </div>
           <dl><div><dt>Уставка ПЛК · {id === 'supply' ? 'PFilterIn' : 'PFilterOut'}</dt><dd>{setpoint != null && Number.isFinite(setpoint) && setpoint >= 0 ? pressure.format(setpoint) + ' Па' : 'Нет данных'}</dd></div>
             <div><dt>Чистый фильтр при текущем расходе</dt><dd>{expected == null ? '—' : pressure.format(expected) + ' Па'}</dd></div>
